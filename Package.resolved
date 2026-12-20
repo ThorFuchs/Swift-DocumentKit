@@ -1,0 +1,14 @@
+{
+  "originHash" : "3ed5b584ec4ce23027175f55cf1da90c13fdc7b89973b06a3b6e858de65954fb",
+  "pins" : [
+    {
+      "identity" : "swift-zip",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ThorFuchs/Swift-ZIP.git",
+      "state" : {
+        "revision" : "3f3fe407db592c9881a903410f6d02c8235e8480"
+      }
+    }
+  ],
+  "version" : 3
+}
