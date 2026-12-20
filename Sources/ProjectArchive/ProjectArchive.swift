@@ -3,6 +3,14 @@ import Foundation
 @_exported import ZIPDeflate
 import ZIPFormat
 
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#endif
+
 /// Packs a project folder into a ZIP archive and unpacks one into a new
 /// project folder, such as a project downloaded from typst.app.
 ///
@@ -38,6 +46,29 @@ public enum ProjectArchive {
     public static func entries(
         of folder: URL, include: (_ path: String, _ isDirectory: Bool) -> Bool = { _, _ in true }
     ) throws -> [ZipArchive.Entry] {
+        var entries: [ZipArchive.Entry] = []
+        for item in try items(of: folder, include: include) {
+            if let url = item.url {
+                entries.append(.file(item.path, try Data(contentsOf: url), modified: item.modified))
+            } else {
+                entries.append(.directory(item.path, modified: item.modified))
+            }
+        }
+        return entries
+    }
+
+    /// A file or folder of a project folder, before its contents are read.
+    private struct Item {
+        var path: String
+        /// The file; `nil` for a folder.
+        var url: URL?
+        var modified: Date?
+        var isDirectory: Bool { url == nil }
+    }
+
+    private static func items(
+        of folder: URL, include: (_ path: String, _ isDirectory: Bool) -> Bool
+    ) throws -> [Item] {
         let keys: [URLResourceKey] = [
             .isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey, .contentModificationDateKey,
         ]
@@ -45,7 +76,7 @@ public enum ProjectArchive {
         guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys) else {
             throw CocoaError(.fileReadNoSuchFile, userInfo: [NSURLErrorKey: folder])
         }
-        var entries: [ZipArchive.Entry] = []
+        var entries: [Item] = []
         while let url = enumerator.nextObject() as? URL {
             let values = try url.resourceValues(forKeys: Set(keys))
             guard let path = relativePath(of: url, in: root) else { continue }
@@ -56,9 +87,9 @@ public enum ProjectArchive {
             }
             if values.isSymbolicLink == true { continue }
             if isDirectory {
-                entries.append(.directory(path, modified: values.contentModificationDate))
+                entries.append(Item(path: path, url: nil, modified: values.contentModificationDate))
             } else if values.isRegularFile == true {
-                entries.append(.file(path, try Data(contentsOf: url), modified: values.contentModificationDate))
+                entries.append(Item(path: path, url: url, modified: values.contentModificationDate))
             }
         }
         // Folders with files inside need no entry of their own.
@@ -75,6 +106,99 @@ public enum ProjectArchive {
         folder: URL, include: (_ path: String, _ isDirectory: Bool) -> Bool = { _, _ in true }
     ) throws -> Data {
         try ZipArchive.write(entries(of: folder, include: include))
+    }
+
+    /// Files up to this size are read whole and stored or compressed,
+    /// whichever is smaller, exactly as ``archive(folder:include:)`` does.
+    /// Larger files are streamed with Deflate.
+    public static let streamingThreshold = 16 << 20
+
+    /// Writes `folder` as a ZIP archive to a new file at `destination`
+    /// without holding the archive or large files in memory.
+    ///
+    /// Archives below the ``streamingThreshold`` per file have the same bytes
+    /// as ``archive(folder:include:)``. Larger files are read in 64 KiB
+    /// pieces and compressed with Deflate, and ZIP64 is added where sizes or
+    /// the entry count need it. The file appears complete or not at all: it
+    /// is written next to `destination` and linked into place only after
+    /// everything was written, never over an existing file.
+    ///
+    /// - Returns: The size of the archive in bytes.
+    /// - Throws: ``ZipArchive/Error`` for entries Swift-ZIP refuses,
+    ///   `CocoaError(.fileWriteFileExists)` when `destination` exists, file
+    ///   system errors, and `CancellationError`. Nothing is left behind.
+    @discardableResult
+    public static func archive(
+        folder: URL, to destination: URL, include: (_ path: String, _ isDirectory: Bool) -> Bool = { _, _ in true }
+    ) throws -> UInt64 {
+        let manager = FileManager.default
+        guard !manager.fileExists(atPath: destination.path) else {
+            throw CocoaError(.fileWriteFileExists, userInfo: [NSURLErrorKey: destination])
+        }
+        let items = try items(of: folder, include: include)
+        let staging = destination.deletingLastPathComponent()
+            .appendingPathComponent(".\(destination.lastPathComponent).packing-\(UUID().uuidString)")
+        let handle = try createExclusively(staging)
+        do {
+            let size: UInt64
+            do {
+                var options = ZIPWriter.Options(
+                    names: .unchecked, timestamp: nil, attributes: .unix, maximumBytes: .max,
+                    compressor: ZlibDeflater())
+                options.zip64 = .whenNeeded
+                let writer = ZIPStreamWriter(to: ZIPFileOutput(handle), options: options)
+                for item in items {
+                    guard let url = item.url else {
+                        try writer.add(.directory(item.path, modified: item.modified))
+                        continue
+                    }
+                    let source = try ZIPFileSource(url: url)
+                    if source.count <= UInt64(streamingThreshold) {
+                        let data = try source.read(at: 0, length: Int(source.count))
+                        try writer.add(.file(item.path, data, method: .smallest, modified: item.modified))
+                    } else {
+                        try writer.addFile(item.path, from: source, method: .deflate, modified: item.modified)
+                    }
+                }
+                size = try writer.finish()
+            } catch let error as ZIPError {
+                throw ZipArchive.Error(error)
+            }
+            try handle.synchronize()
+            try handle.close()
+            try place(staging, at: destination)
+            return size
+        } catch {
+            try? handle.close()
+            try? manager.removeItem(at: staging)
+            throw error
+        }
+    }
+
+    /// A new file at `url` that must not exist yet, open for writing.
+    private static func createExclusively(_ url: URL) throws -> FileHandle {
+        let descriptor = url.withUnsafeFileSystemRepresentation { path in
+            path.map { open($0, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o644) } ?? -1
+        }
+        guard descriptor >= 0 else {
+            throw CocoaError(errno == EEXIST ? .fileWriteFileExists : .fileWriteUnknown, userInfo: [NSURLErrorKey: url])
+        }
+        return FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+    }
+
+    /// Links `staging` to `destination`, failing if it exists, then removes `staging`.
+    private static func place(_ staging: URL, at destination: URL) throws {
+        let status = staging.withUnsafeFileSystemRepresentation { from in
+            destination.withUnsafeFileSystemRepresentation { to in
+                guard let from, let to else { return Int32(-1) }
+                return link(from, to)
+            }
+        }
+        guard status == 0 else {
+            throw CocoaError(
+                errno == EEXIST ? .fileWriteFileExists : .fileWriteUnknown, userInfo: [NSURLErrorKey: destination])
+        }
+        try FileManager.default.removeItem(at: staging)
     }
 
     // MARK: Unpacking

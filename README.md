@@ -79,8 +79,9 @@ let contents = try ProjectArchive.unpack(downloaded, to: parent.appendingPathCom
 contents.rootFolderName  // "Thesis" if the archive had one top folder
 contents.filePaths       // ["chapters/intro.typ", "main.typ"]
 
-// Large archives, ZIP64 included, straight from disk:
+// Large archives, ZIP64 included, straight from and to disk:
 let unpacked = try ProjectArchive.unpack(archiveAt: zipURL, to: parent.appendingPathComponent("Export"))
+try ProjectArchive.archive(folder: projectURL, to: parent.appendingPathComponent("Export.zip"))
 ```
 
 `ZipArchive` (from Swift-ZIP) reads and writes archives in memory, stored or
@@ -91,7 +92,12 @@ zip bombs are rejected (`ZipArchive.Limits`); symbolic links are skipped.
 to its file in pieces of at most 64 KiB, so an archive never has to fit in
 memory; its default profile reads ZIP64. Unpacking builds the folder next to its
 destination and moves it into place, so it appears complete or not at all, also
-when an entry turns out damaged or the task is cancelled. Encrypted and
+when an entry turns out damaged or the task is cancelled.
+`archive(folder:to:include:)` writes an archive to a new file without holding it
+in memory: files up to `streamingThreshold` (16 MiB) give the same bytes as
+`archive(folder:)`, larger ones are streamed with Deflate, and ZIP64 is added
+only where needed. The file is written next to its destination and linked into
+place at the end, never over an existing file. Encrypted and
 multi-part archives aren't supported.
 
 ## DocumentImport

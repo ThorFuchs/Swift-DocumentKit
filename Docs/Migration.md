@@ -35,6 +35,7 @@ is stricter:
 New: `ProjectArchive.unpack(archiveAt:to:profile:)` unpacks from disk without
 loading the archive, with ZIP64 in its default `largeArchiveProfile`, and returns an
 `UnpackedArchive` (file paths, root folder, bytes written).
+`ProjectArchive.archive(folder:to:include:)` writes an archive straight to a new file.
 
 The test `dosDatesRoundTrip` moved to Swift-ZIP, where DOS dates now live
 (`ZIPDOSDateTime`).
