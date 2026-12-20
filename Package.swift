@@ -14,10 +14,10 @@ let package = Package(
         .library(name: "DocumentImport", targets: ["DocumentImport"]),
     ],
     dependencies: [
-        // Swift-ZIP has no release yet: pinned to the reviewed revision of its first PR.
+        // Swift-ZIP has no release yet: pinned to the merge of its first PR on main.
         .package(
             url: "https://github.com/ThorFuchs/Swift-ZIP.git",
-            revision: "f9c95e7ef895d2dfb178bab21fde4d138de6e6e9"
+            revision: "3f3fe407db592c9881a903410f6d02c8235e8480"
         )
     ],
     targets: [
