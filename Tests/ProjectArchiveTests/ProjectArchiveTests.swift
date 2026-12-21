@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import ZIPFormat
 
 @testable import ProjectArchive
 
@@ -250,5 +251,63 @@ struct ProjectArchiveOnDiskTests {
         let archive = try ZipArchive.write([.file("main.typ", Data("theirs".utf8))])
         #expect(throws: (any Error).self) { try ProjectArchive.unpack(archiveAt: save(archive), to: existing) }
         #expect(try String(contentsOf: existing.appendingPathComponent("main.typ"), encoding: .utf8) == "mine")
+    }
+}
+
+@Suite("Project archive written to disk")
+struct ProjectArchiveToDiskTests {
+    private func leftovers(beside destination: URL) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: destination.deletingLastPathComponent().path)
+            .filter { $0.hasPrefix(".\(destination.lastPathComponent)") }
+    }
+
+    @Test func writesTheSameBytesAsTheInMemoryPath() throws {
+        let folder = try makeFolder(["main.typ": "= Titel", "kapitel/eins.typ": "Text", "bilder/": "", ".git/x": "y"])
+        let destination = scratch().appendingPathExtension("zip")
+        let size = try ProjectArchive.archive(folder: folder, to: destination)
+        let written = try Data(contentsOf: destination)
+        #expect(written == (try ProjectArchive.archive(folder: folder)))
+        #expect(size == UInt64(written.count))
+        #expect(try leftovers(beside: destination).isEmpty)
+    }
+
+    @Test func streamsFilesAboveTheThreshold() throws {
+        let folder = try makeFolder(["main.typ": "= Titel"])
+        // Hashed bytes, so the entry stays within the ratio limit when read back.
+        let count = ProjectArchive.streamingThreshold + 1_000_000
+        let big = Data((0..<count).map { UInt8(truncatingIfNeeded: ($0 &* 2_654_435_761) >> 13) })
+        try big.write(to: folder.appendingPathComponent("video.bin"))
+        let destination = scratch().appendingPathExtension("zip")
+        try ProjectArchive.archive(folder: folder, to: destination)
+
+        let reader = try ZIPReader(ZIPFileSource(url: destination), profile: ProjectArchive.largeArchiveProfile)
+        let video = try #require(reader.entries.first { $0.path == "video.bin" })
+        #expect(video.method == .deflate)
+        #expect(video.size == UInt64(count))
+        let unpacked = scratch()
+        try ProjectArchive.unpack(archiveAt: destination, to: unpacked)
+        #expect(try Data(contentsOf: unpacked.appendingPathComponent("video.bin")) == big)
+    }
+
+    @Test func refusesToOverwriteAndLeavesNothingBehind() throws {
+        let folder = try makeFolder(["main.typ": "= Titel"])
+        let destination = scratch().appendingPathExtension("zip")
+        try Data("mine".utf8).write(to: destination)
+        #expect(throws: (any Error).self) { try ProjectArchive.archive(folder: folder, to: destination) }
+        #expect(try Data(contentsOf: destination) == Data("mine".utf8))
+        #expect(try leftovers(beside: destination).isEmpty)
+    }
+
+    @Test func leavesNothingBehindWhenCancelled() async throws {
+        let folder = try makeFolder(["main.typ": "= Titel", "kapitel/eins.typ": "Text"])
+        let destination = scratch().appendingPathExtension("zip")
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try ProjectArchive.archive(folder: folder, to: destination)
+        }
+        let result = await task.result
+        #expect(throws: CancellationError.self) { try result.get() }
+        #expect(!FileManager.default.fileExists(atPath: destination.path))
+        #expect(try leftovers(beside: destination).isEmpty)
     }
 }

@@ -14,10 +14,10 @@ let package = Package(
         .library(name: "DocumentImport", targets: ["DocumentImport"]),
     ],
     dependencies: [
-        // Swift-ZIP has no release yet: pinned to the merge of its first PR on main.
+        // Swift-ZIP has no release yet: pinned to main after its second PR (streaming writer, ZIP64 writing).
         .package(
             url: "https://github.com/ThorFuchs/Swift-ZIP.git",
-            revision: "3f3fe407db592c9881a903410f6d02c8235e8480"
+            revision: "453ea39f1ce49b4f8d0ea9e8a085e52c5116b001"
         )
     ],
     targets: [
@@ -29,7 +29,10 @@ let package = Package(
             name: "ProjectArchive",
             dependencies: [.product(name: "ZIPDeflate", package: "Swift-ZIP")]
         ),
-        .testTarget(name: "ProjectArchiveTests", dependencies: ["ProjectArchive"]),
+        .testTarget(
+            name: "ProjectArchiveTests",
+            dependencies: ["ProjectArchive", .product(name: "ZIPFormat", package: "Swift-ZIP")]
+        ),
         .target(name: "DocumentImport", dependencies: ["ProjectArchive"]),
         .testTarget(
             name: "DocumentImportTests",
