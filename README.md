@@ -180,6 +180,16 @@ needs PDFKit, rasterizing Core Graphics and ImageIO.
 Swift 6.2 or later; macOS 15, iOS 18 or visionOS 2. Linux for the parts above.
 `ProjectArchive` links the system zlib through Swift-ZIP (`zlib1g-dev` on Linux).
 
+## Checks
+
+```sh
+swift test
+Scripts/check-clients.sh <Swift-ZIP folder>   # external clients, and ProjectArchive against Swift-DocStudio 0.8.0
+swift format lint --strict --recursive Sources Tests Clients Package.swift
+```
+
+[Docs/Release.md](Docs/Release.md) lists what is missing for the first version.
+
 ## License
 
 Apache 2.0.
