@@ -184,11 +184,11 @@ Swift 6.2 or later; macOS 15, iOS 18 or visionOS 2. Linux for the parts above.
 
 ```sh
 swift test
-Scripts/check-clients.sh <Swift-ZIP folder>   # external clients, and ProjectArchive against Swift-DocStudio 0.8.0
+Scripts/check-clients.sh   # external clients, and ProjectArchive against Swift-DocStudio 0.8.0
 swift format lint --strict --recursive Sources Tests Clients Package.swift
 ```
 
-[Docs/Release.md](Docs/Release.md) lists what is missing for the first version.
+[Docs/Release.md](Docs/Release.md) describes the first version and how to tag it.
 
 ## License
 

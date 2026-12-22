@@ -6,8 +6,7 @@
 #   Scripts/check-clients.sh <Swift-ZIP folder> also swift test, all with that checkout instead
 #
 # Everything runs in a disposable copy: the manifest, Package.resolved and
-# the checkout stay as they are. Set SKIP_STICKERS=1 to leave out the client
-# with StickerCatalog, which needs a Swift-ZIP without a target named CZlib.
+# the checkout stay as they are.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 zip=${1:+$(cd "$1" && pwd)}
@@ -41,9 +40,7 @@ if [ -n "$zip" ]; then
     (cd "$copy" && use_candidate && swift test)
 fi
 
-clients="ProjectFilesClient ProjectArchiveClient DocumentImportClient DocumentExportClient"
-[ "${SKIP_STICKERS:-}" = 1 ] || clients="$clients StickerCatalogClient"
-for client in $clients; do
+for client in ProjectFilesClient ProjectArchiveClient DocumentImportClient DocumentExportClient StickerCatalogClient; do
     (cd "$copy/Clients/$client" && use_candidate && check_graph "$client" && swift run "$client")
 done
 

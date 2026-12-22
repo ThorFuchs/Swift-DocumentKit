@@ -9,10 +9,6 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-env:
-  # The Swift-ZIP commit proposed as 0.1.0 (ThorFuchs/Swift-ZIP#6). Only tests use it; Package.swift keeps its
-  # own requirement. Once that requirement is a released version, run Scripts/check-clients.sh without a folder.
-  SWIFT_ZIP_CANDIDATE: 42114b78ffdb5ac052150d1902b91d7f836b773e
 jobs:
   linux:
     name: Linux / Swift 6.4.2
@@ -33,12 +29,8 @@ jobs:
           rm Package.resolved && swift package resolve
           diff "$RUNNER_TEMP/locked.json" Package.resolved
       - run: swift test
-      - name: Tests, clients and Swift-DocStudio 0.8.0 against the Swift-ZIP candidate
-        run: |
-          git init -q "$RUNNER_TEMP/Swift-ZIP"
-          git -C "$RUNNER_TEMP/Swift-ZIP" fetch -q --depth 1 https://github.com/ThorFuchs/Swift-ZIP.git "$SWIFT_ZIP_CANDIDATE"
-          git -C "$RUNNER_TEMP/Swift-ZIP" checkout -q FETCH_HEAD
-          Scripts/check-clients.sh "$RUNNER_TEMP/Swift-ZIP"
+      - name: External clients, and ProjectArchive against Swift-DocStudio 0.8.0
+        run: Scripts/check-clients.sh
 
   macos:
     name: macOS / Xcode 27.2
@@ -51,12 +43,8 @@ jobs:
         with:
           persist-credentials: false
       - run: swift test
-      - name: Tests, clients and Swift-DocStudio 0.8.0 against the Swift-ZIP candidate
-        run: |
-          git init -q "$RUNNER_TEMP/Swift-ZIP"
-          git -C "$RUNNER_TEMP/Swift-ZIP" fetch -q --depth 1 https://github.com/ThorFuchs/Swift-ZIP.git "$SWIFT_ZIP_CANDIDATE"
-          git -C "$RUNNER_TEMP/Swift-ZIP" checkout -q FETCH_HEAD
-          Scripts/check-clients.sh "$RUNNER_TEMP/Swift-ZIP"
+      - name: External clients, and ProjectArchive against Swift-DocStudio 0.8.0
+        run: Scripts/check-clients.sh
       - name: Build for iOS
         run: |
           xcodebuild build -scheme Swift-DocumentKit-Package -destination 'generic/platform=iOS' \
