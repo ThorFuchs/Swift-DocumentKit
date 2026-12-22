@@ -36,6 +36,23 @@ enum ZipFixtures {
         """
     )
 
+    /// A Unix symbolic link `link` to `../../outside` and the file `a.txt`.
+    static let symbolicLink = decode(
+        """
+        UEsDBBQAAAAAAAAAIVpASv+xDQAAAA0AAAAEAAAAbGluay4uLy4uL291dHNpZGVQSwMEFAAAAAAAAAAhWoMW3IwBAAAAAQAAAAUA
+        AABhLnR4dHhQSwECFAMUAAAAAAAAACFaQEr/sQ0AAAANAAAABAAAAAAAAAAAAAAA/6EAAAAAbGlua1BLAQIUABQAAAAAAAAAIVqD
+        FtyMAQAAAAEAAAAFAAAAAAAAAAAAAAAAAC8AAABhLnR4dFBLBQYAAAAAAgACAGUAAABTAAAAAAA=
+        """
+    )
+
+    /// `Küche.txt` in code page 437 without the UTF-8 flag, as old Windows tools write it.
+    static let codePage437 = decode(
+        """
+        UEsDBBQAAAAAAAAAIVqDFtyMAQAAAAEAAAAJAAAAS4FjaGUudHh0eFBLAQIUABQAAAAAAAAAIVqDFtyMAQAAAAEAAAAJAAAAAAAA
+        AAAAAAAAAAAAAABLgWNoZS50eHRQSwUGAAAAAAEAAQA3AAAAKAAAAAAA
+        """
+    )
+
     private static func decode(_ base64: String) -> Data {
         Data(base64Encoded: base64, options: .ignoreUnknownCharacters)!
     }
