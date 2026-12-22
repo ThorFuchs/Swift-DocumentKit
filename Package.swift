@@ -14,11 +14,8 @@ let package = Package(
         .library(name: "DocumentImport", targets: ["DocumentImport"]),
     ],
     dependencies: [
-        // Swift-ZIP has no release yet: pinned to main after its second PR (streaming writer, ZIP64 writing).
-        .package(
-            url: "https://github.com/ThorFuchs/Swift-ZIP.git",
-            revision: "453ea39f1ce49b4f8d0ea9e8a085e52c5116b001"
-        )
+        // Before 1.0 a minor version of Swift-ZIP may change its API.
+        .package(url: "https://github.com/ThorFuchs/Swift-ZIP.git", .upToNextMinor(from: "0.1.0"))
     ],
     targets: [
         .target(name: "DocumentExport"),

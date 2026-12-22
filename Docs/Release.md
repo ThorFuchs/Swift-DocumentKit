@@ -1,58 +1,37 @@
 # First version
 
-Swift-DocumentKit has no tag yet. It can get one once it depends on a released Swift-ZIP.
+Swift-DocumentKit has no tag yet. The proposed first version is **`0.1.0`**. Creating it is a separate step for
+the owner; nothing here publishes it.
 
-## Open: the Swift-ZIP requirement
+## Swift-ZIP
 
-`Package.swift` still pins Swift-ZIP to the revision `453ea39`. That revision, and every later one up to
-`2a82ad0`, has a target named `CZlib`, so `ProjectArchive` and `DocumentImport` can't be used in one package graph
-with `StickerCatalog` at Swift-Stickers `66deac65`:
+`Package.swift` asks for Swift-ZIP `.upToNextMinor(from: "0.1.0")`. The tag `0.1.0` is
+`e0f94f5815800fbe7d2c08f11c396833b0218117`; its `Package.swift` and `Sources` equal the candidate `42114b7`
+this package was tested against before. Before `1.0.0` a minor version of Swift-ZIP may change its API, so the
+range ends at the next minor version.
 
-```text
-error: multiple packages ('swift-stickers', 'swift-zip') declare targets with a conflicting name: 'CZlib'
-```
+Swift-ZIP's zlib bridge no longer has the target name `CZlib`, so `ProjectArchive` and `DocumentImport` work in
+one package graph with packages that declare one, such as Swift-Stickers `66deac65`.
 
-[Swift-ZIP #6](https://github.com/ThorFuchs/Swift-ZIP/pull/6) renames the target. Its commit
-`42114b78ffdb5ac052150d1902b91d7f836b773e` is the candidate this package is tested against, proposed as Swift-ZIP
-`0.1.0`. No Swift-ZIP tag exists yet, so the requirement stays as it is.
+## Tagging
 
-## Order
-
-1. **Swift-ZIP tag.** Check that it holds the tested sources. In a Swift-ZIP checkout this prints nothing:
-
-   ```sh
-   git diff --stat 42114b78ffdb5ac052150d1902b91d7f836b773e <tag> -- Package.swift Sources
-   ```
-
-2. **Requirement here.** Replace the revision, then resolve and commit `Package.resolved`:
-
-   ```swift
-   .package(url: "https://github.com/ThorFuchs/Swift-ZIP.git", .upToNextMinor(from: "0.1.0"))
-   ```
-
-   ```sh
-   rm Package.resolved && swift package resolve
-   ```
-
-   Before `1.0.0` a minor version of Swift-ZIP may change its API, so the range ends at the next minor version.
-3. **Acceptance again.** In CI remove `SWIFT_ZIP_CANDIDATE` and run `Scripts/check-clients.sh` without a folder. It
-   then uses the released version, also beside `StickerCatalog`. Resolve and build a new package that names
-   Swift-DocumentKit by the merged commit.
-4. **Swift-DocumentKit tag**, on the merged commit with green CI.
-
-A package that depends on Swift-DocumentKit by version can't be resolved before step 4: SwiftPM refuses a
-versioned package that itself depends on a revision.
+1. Merge the pull request that moved the requirement to `0.1.0`, and wait for green CI on `main`.
+2. Tag that merge commit `0.1.0`. An earlier commit pins Swift-ZIP to a revision, and SwiftPM refuses a versioned
+   package that depends on a revision.
+3. Resolve and build a new package that asks for Swift-DocumentKit `.upToNextMinor(from: "0.1.0")`.
 
 ## Checks
 
 | Check | Command |
 |---|---|
-| Tests with the pinned Swift-ZIP | `swift test` |
-| Tests with a Swift-ZIP checkout, in a disposable copy | `Scripts/check-clients.sh <folder>` |
-| One external client per product, with its package graph | the same script, `Clients/*Client` |
+| Tests | `swift test` |
+| One external client per product, with its package graph | `Scripts/check-clients.sh`, `Clients/*Client` |
 | `ProjectArchive` and `StickerCatalog` in one program | the same script, `Clients/StickerCatalogClient` |
 | Comparison with Swift-DocStudio 0.8.0 | the same script, `Scripts/compare-docstudio.py` |
 | PDF output, rasterizing, Quartz filters, Trash | `swift test` on macOS |
+
+To try a Swift-ZIP that has no tag yet, run `Scripts/check-clients.sh <Swift-ZIP folder>`. It runs the tests and
+all of the above with that checkout in a disposable copy, without a change to the manifest.
 
 The comparison builds `Clients/ArchiveProbe` twice, once against each package, since both have a module
 `ProjectArchive`. It checks that:
